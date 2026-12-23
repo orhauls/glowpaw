@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Glowpaw Grove</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#141b3c;color:#fff;font-family:system-ui,sans-serif}
+#ui{position:fixed;left:16px;right:16px;bottom:20px;text-align:center}
+button{background:#ffcf5c;color:#1b1638;border:0;border-radius:30px;padding:14px 28px;font-size:18px;font-weight:700}
+</style></head><body>
+<div id="ui"><p id="msg">Swing your arms against the ground and walls to move. Infection tag: stay away from the red one. If you are tagged, chase the others. Needs 2 or more players.<br>A/X changes arm pattern, hold grip to climb, right stick turns.</p><button id="vr">Enter VR</button></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+const T=THREE,V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),rnd=(a,b)=>a+Math.random()*(b-a);
+const scene=new T.Scene();scene.fog=new T.FogExp2(0xbfe3f0,.014);
+const cam=new T.PerspectiveCamera(75,innerWidth/innerHeight,.05,300);
+const R=new T.WebGLRenderer({antialias:true});
+R.setSize(innerWidth,innerHeight);R.setPixelRatio(Math.min(devicePixelRatio,2));
+R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap;
+R.outputEncoding=T.sRGBEncoding;R.toneMapping=T.ACESFilmicToneMapping;R.toneMappingExposure=1.2;
+R.xr.enabled=true;document.body.appendChild(R.domElement);
+
+// sky, light
+scene.add(new T.Mesh(new T.SphereGeometry(200,32,16),new T.ShaderMaterial({side:T.BackSide,fog:false,
+vertexShader:'varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+fragmentShader:'varying vec3 p;void main(){float h=normalize(p).y;vec3 c=mix(vec3(.82,.93,.95),vec3(.55,.8,.95),smoothstep(0.,.25,h));gl_FragColor=vec4(mix(c,vec3(.22,.5,.85),smoothstep(.2,.8,h)),1.);}'})));
+scene.add(new T.HemisphereLight(0xdff3ff,0x4a6a30,.9));
+const sun=new T.DirectionalLight(0xfff0d0,1.2);sun.position.set(12,22,8);sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-30,right:30,top:30,bottom:-30});scene.add(sun);
+
+const mat=(c,o={})=>new T.MeshStandardMaterial(Object.assign({color:c,roughness:.9,flatShading:true},o));
+function mesh(g,m,x=0,y=0,z=0,p=scene){const o=new T.Mesh(g,m);o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;p.add(o);return o}
+const boxes=[];
+function solid(x,y,z,w,h,d,c,show=true){boxes.push(new T.Box3(V(x-w/2,y-h/2,z-d/2),V(x+w/2,y+h/2,z+d/2)));
+ if(show)mesh(new T.BoxGeometry(w,h,d),mat(c),x,y,z)}
+
+// world
+solid(0,-1,0,50,2,50,0x4f8f3a);
+[[0,-26,52,2],[0,26,52,2],[-26,0,2,52],[26,0,2,52]].forEach(a=>solid(a[0],3,a[1],a[2],6,a[3],0x7a7468));
+[[4,.4,-4,3],[7,1,-7,3],[10,1.7,-10,3],[-8,.8,3,4],[-12,1.8,6,3],[0,.5,10,5]].forEach(a=>{
+ solid(a[0],a[1]-.15,a[2],a[3],.3,a[3],0xa9743f);solid(a[0],(a[1]-.3)/2,a[2],.6,Math.max(a[1]-.3,.1),.6,0x6e4a2a)});
+solid(0,5,-2,2.2,10,2.2,0,false);
+mesh(new T.CylinderGeometry(1.15,1.5,10,9),mat(0x7a5230),0,5,-2);
+[[2.2,2,-2],[0,3.6,.2],[-2.2,5.2,-2],[0,6.8,-4.2],[2.2,8.4,-2]].forEach(a=>solid(a[0],a[1],a[2],2.2,.35,2.2,0xa9743f));
+for(let j=0;j<6;j++)mesh(new T.IcosahedronGeometry(2.6,0),mat(0x3f8f3a),Math.cos(j)*2.2,11+j%2,-2+Math.sin(j)*2.2);
+for(let i=0;i<34;i++){const a=rnd(0,6.28),r=rnd(9,23),x=Math.cos(a)*r,z=Math.sin(a)*r,h=rnd(3,7);
+ solid(x,h/2,z,.7,h,.7,0,false);
+ mesh(new T.CylinderGeometry(.32,.5,h,10),mat(0x6b4a3a),x,h/2,z);
+ const c=[0x3f8f3a,0x57a83f,0x2f7a3a,0x74b84a][i%4];
+ for(let j=0;j<3;j++)mesh(new T.IcosahedronGeometry(1.5-j*.35,1),mat(c,{flatShading:true,emissive:c,emissiveIntensity:.05}),x+rnd(-.3,.3),h+j*.8,z+rnd(-.3,.3))}
+for(let i=0;i<70;i++){const x=rnd(-22,22),z=rnd(-22,22),c=i%2?0xffcf5c:0x66f0ff,h=rnd(.15,.45);
+ mesh(new T.CylinderGeometry(.03,.05,h),mat(0xf3e8ff),x,h/2,z);
+ mesh(new T.SphereGeometry(h*.4,10,8,0,6.3,0,1.6),mat(c,{emissive:c,emissiveIntensity:.8}),x,h,z)}
+const pts=[];for(let i=0;i<250;i++)pts.push(rnd(-25,25),rnd(.3,7),rnd(-25,25));
+const fg=new T.BufferGeometry();fg.setAttribute('position',new T.Float32BufferAttribute(pts,3));
+const flies=new T.Points(fg,new T.PointsMaterial({color:0xfff3a0,size:.06}));scene.add(flies);
+
+// arm patterns
+function pattern(base,ink,kind){const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');
+ g.fillStyle=base;g.fillRect(0,0,256,256);g.fillStyle=ink;
+ if(kind==='tiger')for(let i=0;i<8;i++){const y=i*32;for(const [x,d] of[[0,1],[256,-1]]){g.beginPath();g.moveTo(x,y);g.lineTo(x+d*rnd(90,170),y+10);g.lineTo(x,y+20);g.fill()}}
+ if(kind==='camo')for(let i=0;i<60;i++){g.fillStyle=i%2?ink:'#1f2a14';g.beginPath();g.ellipse(rnd(0,256),rnd(0,256),rnd(10,30),rnd(8,18),rnd(0,3),0,6.3);g.fill()}
+ if(kind==='checker')for(let i=0;i<8;i++)for(let j=i%2;j<8;j+=2)g.fillRect(j*32,i*32,32,32);
+ if(kind==='galaxy')for(let i=0;i<220;i++){g.fillStyle=[ink,'#fff','#66f0ff'][i%3];g.beginPath();g.arc(rnd(0,256),rnd(0,256),rnd(1,i%20?4:14),0,6.3);g.fill()}
+ const t=new T.CanvasTexture(c);t.encoding=T.sRGBEncoding;t.wrapS=t.wrapT=T.RepeatWrapping;return t}
+const skins=[pattern('#f08a24','#1b120c','tiger'),pattern('#6b7a3a','#b9a56a','camo'),pattern('#f4f4f4','#7a2bd6','checker'),pattern('#1a1246','#ff66cc','galaxy')];
+const armMat=mat(0xffffff,{map:skins[0],roughness:.5});let skin=0;
+
+// player
+const rig=new T.Group();scene.add(rig);rig.add(cam);
+const up=V(0,1,0);
+const hands=[0,1].map(i=>{
+ const h={c:R.xr.getController(i),grip:R.xr.getControllerGrip(i),side:i?1:-1,anchor:null,n:V(),pad:null,was:false};
+ rig.add(h.c,h.grip);
+ h.c.addEventListener('connected',e=>{h.side=e.data.handedness==='right'?1:-1;h.pad=e.data.gamepad});
+ h.paw=new T.Group();scene.add(h.paw);
+ mesh(new T.SphereGeometry(.085,24,16),armMat,0,0,0,h.paw).scale.set(1,.75,1.15);
+ for(let k=-1;k<2;k++)mesh(new T.SphereGeometry(.028,12,8),mat(0xfff1d6,{emissive:0x665533}),k*.05,0,-.1,h.paw);
+ h.upper=mesh(new T.CylinderGeometry(.055,.07,1,16),armMat);
+ h.lower=mesh(new T.CylinderGeometry(.075,.05,1,16),armMat);
+ return h});
+function bone(m,a,b){const d=b.clone().sub(a),l=d.length();m.position.copy(a).addScaledVector(d,.5);m.scale.y=l;m.quaternion.setFromUnitVectors(up,d.normalize())}
+
+// pushes a sphere out of every box; returns surface normal if touching
+function collide(p,r){let n=null;for(const b of boxes){const q=b.clampPoint(p,V()),d=p.clone().sub(q),l=d.length();
+ if(l>=r)continue;
+ if(l>1e-5){d.divideScalar(l);p.copy(q).addScaledVector(d,r)}
+ else{const o=[[p.x-b.min.x,-1,0,0],[b.max.x-p.x,1,0,0],[p.y-b.min.y,0,-1,0],[b.max.y-p.y,0,1,0],[p.z-b.min.z,0,0,-1],[b.max.z-p.z,0,0,1]].sort((a,c)=>a[0]-c[0])[0];
+  d.set(o[1],o[2],o[3]);p.addScaledVector(d,o[0]+r)}
+ n=d}return n}
+
+// creatures
+function creature(skinNo){const g=new T.Group(),m=mat(0xffffff,{map:skins[skinNo],roughness:.8}),face=mat(0x8a7268),dark=mat(0x14100e,{roughness:.2});
+ const ball=(r,mt,x,y,z,sx=1,sy=1,sz=1)=>{const o=mesh(new T.SphereGeometry(r,20,14),mt,x,y,z,g);o.scale.set(sx,sy,sz);return o};
+ ball(.36,m,0,.62,0,1.15,1,.9);ball(.25,m,0,1.08,.12);ball(.1,m,0,1.31,.08,.8,1.2,1.5);
+ ball(.15,face,0,1.01,.33,1.1,.75,.7);ball(.06,m,0,1.15,.33,2.8,.7,1);
+ for(const x of[-1,1]){ball(.035,dark,x*.09,1.1,.36);ball(.018,dark,x*.04,1.04,.43);ball(.07,face,x*.25,1.1,.1,.5,1,1);
+  ball(.14,m,x*.2,.25,-.05,1,1.5,1)}
+ scene.add(g);return{g,m}}
+
+// online players: first one in a room hosts and referees
+const room='glowpaw-'+(location.hash.slice(1).replace(/\W/g,'')||'public'),players={},avatars={};
+let peer,conns=[],link=null,myId=null,myIt=false,myYaw=0,sent=0,startAt=0,resetAt=0,infected={};
+function join(){peer=new Peer(room);
+ peer.on('open',id=>{myId=id;peer.on('connection',c=>{if(conns.length>=9)return c.close();conns.push(c);
+   c.on('data',d=>players[c.peer]=Object.assign(d,{seen:performance.now()}));
+   c.on('close',()=>{delete players[c.peer];conns=conns.filter(k=>k!==c)})})});
+ peer.on('error',e=>{if(e.type!=='unavailable-id')return;peer.destroy();peer=new Peer();
+  peer.on('open',id=>{myId=id;link=peer.connect(room);link.on('data',apply);
+   link.on('close',()=>{link=null;myId=null;peer.destroy();setTimeout(join,1000+Math.random()*2000)})})})}
+function makeAvatar(s){const o=creature(s),m=mat(0xffffff,{map:skins[s]});o.skin=s;o.m2=m;
+ o.parts=[0,1].map(()=>({paw:mesh(new T.SphereGeometry(.1,16,12),m),upper:mesh(new T.CylinderGeometry(.08,.1,1,12),m),lower:mesh(new T.CylinderGeometry(.11,.07,1,12),m)}));return o}
+function drop(id){const o=avatars[id];if(!o)return;scene.remove(o.g,...o.parts.flatMap(p=>[p.paw,p.upper,p.lower]));delete avatars[id]}
+function apply(d){
+ if(!!d.it[myId]!==myIt){myIt=!myIt;armMat.color.set(myIt?0xff4a2a:0xffffff);
+  hands.forEach(h=>{const a=h.pad&&h.pad.hapticActuators&&h.pad.hapticActuators[0];if(a)a.pulse(1,150)})}
+ for(const id in avatars)if(!d.all[id]||avatars[id].skin!==d.all[id].s)drop(id);
+ for(const id in d.all){if(id===myId)continue;const p=d.all[id],o=avatars[id]||(avatars[id]=makeAvatar(p.s)),head=V(...p.h);
+  o.g.rotation.y=p.y+Math.PI;o.g.position.copy(head).y-=1.08;
+  p.a.forEach((v,i)=>{const hand=V(...v),side=i?1:-1,part=o.parts[i],
+    sh=V(side*.32,-.28,0).applyAxisAngle(up,p.y).add(head),el=sh.clone().lerp(hand,.5).add(V(side*.14,-.1,.08).applyAxisAngle(up,p.y));
+   part.paw.position.copy(hand);bone(part.upper,sh,el);bone(part.lower,el,hand)});
+  o.m.color.set(d.it[id]?0xff4a2a:0xffffff);o.m2.color.copy(o.m.color)}}
+function referee(all,time){const ids=Object.keys(all);
+ for(const id in infected)if(!all[id])delete infected[id];
+ const its=Object.keys(infected);
+ if(ids.length<2){infected={};startAt=0;return}
+ if(!its.length){if(!startAt)startAt=time+5;else if(time>startAt){infected[ids[Math.random()*ids.length|0]]=time+3;startAt=0}return}
+ if(its.length===ids.length){if(!resetAt)resetAt=time+4;else if(time>resetAt){infected={};resetAt=0}return}
+ resetAt=0;
+ for(const i of its){if(time<infected[i])continue;const t=all[i];
+  for(const id of ids)if(!infected[id]){const h=V(...all[id].h),body=h.clone();body.y-=.45;
+   if([t.h,...t.a].some(v=>{const p=V(...v);return p.distanceTo(h)<.45||p.distanceTo(body)<.45}))infected[id]=time+2}}}
+function net(time){if(!myId||!R.xr.isPresenting||time-sent<.066)return;sent=time;
+ const mine={h:cam.getWorldPosition(V()).toArray(),y:myYaw,s:skin,a:[-1,1].map(k=>(hands.find(h=>h.side===k)||hands[0]).paw.position.toArray())};
+ if(link){if(link.open)link.send(mine);return}
+ for(const id in players)if(performance.now()-players[id].seen>5000)delete players[id];
+ const all=Object.assign({[myId]:mine},players);referee(all,time);
+ const d={all,it:infected};conns.forEach(c=>c.open&&c.send(d));apply(d)}
+const vel=V(),clock=new T.Clock();let hist=[],turned=false,wasOn=false;
+R.setAnimationLoop(()=>{
+ const dt=Math.min(clock.getDelta(),.033),time=clock.elapsedTime,inVR=R.xr.isPresenting;
+ rig.updateMatrixWorld(true);
+ const move=V();let n=0;
+ if(inVR){
+  for(const h of hands){
+   const want=h.grip.getWorldPosition(V()),pad=h.pad,grab=pad&&pad.buttons[1]&&pad.buttons[1].pressed;
+   const btn=!!(pad&&pad.buttons[4]&&pad.buttons[4].pressed);
+   if(btn&&!h.was){skin=(skin+1)%skins.length;armMat.map=skins[skin]}h.was=btn;
+   if(h.anchor){const d=want.clone().sub(h.anchor);
+    if((!grab&&d.dot(h.n)>.006)||d.length()>.7)h.anchor=null;else{move.sub(d);n++}}
+   else{const p=want.clone(),nn=collide(p,.085);
+    if(nn){h.anchor=p;h.n.copy(nn);move.add(p.clone().sub(want));n++}}
+   if(h.side>0&&pad){const x=pad.axes[2]||0;
+    if(Math.abs(x)>.7&&!turned){const head=cam.getWorldPosition(V()),a=-Math.sign(x)*Math.PI/6;
+     rig.position.sub(head).applyAxisAngle(up,a).add(head);rig.rotateY(a);turned=true;hands.forEach(k=>k.anchor=null)}
+    if(Math.abs(x)<.3)turned=false}}
+  if(n){move.divideScalar(n);rig.position.add(move);
+   hist.push(move.clone().divideScalar(dt));if(hist.length>6)hist.shift();
+   vel.set(0,0,0);wasOn=true}
+  else{if(wasOn){hist.forEach(v=>vel.add(v));vel.multiplyScalar(1.15/(hist.length||1)).clampLength(0,8);hist=[];wasOn=false}
+   vel.y-=9.8*dt;rig.position.addScaledVector(vel,dt)}
+  rig.updateMatrixWorld(true);
+  const head=cam.getWorldPosition(V());
+  for(const off of[0,.45]){const p=head.clone();p.y-=off;const old=p.clone(),nn=collide(p,.22);
+   if(nn){const push=p.sub(old);rig.position.add(push);head.add(push);
+    const into=vel.dot(nn);if(into<0)vel.addScaledVector(nn,-into);
+    if(nn.y>.7){vel.x*=.85;vel.z*=.85}}}
+  if(head.y<-8){rig.position.set(0,0,0);vel.set(0,0,0)}
+  rig.updateMatrixWorld(true);
+  const e=new T.Euler().setFromQuaternion(cam.getWorldQuaternion(new T.Quaternion()),'YXZ');myYaw=e.y;
+  for(const h of hands){
+   const paw=h.anchor?h.anchor.clone():h.grip.getWorldPosition(V());
+   h.paw.position.copy(paw);h.grip.getWorldQuaternion(h.paw.quaternion);
+   const sh=V(h.side*.19,-.25,.06).applyAxisAngle(up,e.y).add(head);
+   const elbow=sh.clone().lerp(paw,.5).add(V(h.side*.12,-.12,.08).applyAxisAngle(up,e.y));
+   bone(h.upper,sh,elbow);bone(h.lower,elbow,paw)}
+ }else{cam.position.set(Math.sin(time*.1)*13,5,Math.cos(time*.1)*13);cam.lookAt(0,1,0)}
+ hands.forEach(h=>h.paw.visible=h.upper.visible=h.lower.visible=inVR);
+ const me=cam.getWorldPosition(V());
+ net(time);
+ flies.position.y=Math.sin(time*.7)*.2;
+ R.render(scene,cam);
+});
+
+const btn=document.getElementById('vr'),msg=document.getElementById('msg');
+btn.onclick=async()=>{try{
+ const s=await navigator.xr.requestSession('immersive-vr',{optionalFeatures:['local-floor']});
+ s.addEventListener('end',()=>{document.getElementById('ui').hidden=false;cam.position.set(0,0,0)});
+ await R.xr.setSession(s);if(!peer)join();document.getElementById('ui').hidden=true;
+}catch(e){msg.textContent='VR could not start here. Open this file from an https web address in your headset’s browser.'}};
+addEventListener('resize',()=>{cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();R.setSize(innerWidth,innerHeight)});
+</script></body></html>
